@@ -702,7 +702,7 @@ describe('diagram text is sanitised as in v12', () => {
     expect(config.timeline ?? {}).not.toHaveProperty('sectionFills');
   });
 
-  it('blanks theme variables outside the v12 character set', () => {
+  it('blanks theme variables outside the v12 character set and warns for each (#6256)', () => {
     const { config, warnings } = resolve({
       directives: [
         {
@@ -731,7 +731,29 @@ describe('diagram text is sanitised as in v12', () => {
       fontFamily: '',
       dropShadow: '',
     });
-    expect(warnings).toEqual([]);
+    expect(codes(warnings)).toEqual(
+      [
+        'lineColor',
+        'secondaryColor',
+        'tertiaryColor',
+        'mainBkg',
+        'nodeBorder',
+        'clusterBkg',
+        'fontFamily',
+        'dropShadow',
+      ].map((name) => `THEME_VARIABLE_DROPPED themeVariables.${name}`)
+    );
+  });
+
+  it('does not warn for an empty theme variable, or for one initialize() sets (#6256)', () => {
+    const text = resolve({ frontMatter: { themeVariables: { fontFamily: '' } } });
+    expect(text.config.themeVariables).toEqual({ fontFamily: '' });
+    expect(text.warnings).toEqual([]);
+
+    const themeVariables = { fontFamily: '"Open Sans", sans-serif' };
+    const site = resolve({ initialize: { themeVariables } });
+    expect(site.config.themeVariables).toEqual(themeVariables);
+    expect(site.warnings).toEqual([]);
   });
 
   it('does not sanitise a nested themeVariables object outside the top level', () => {

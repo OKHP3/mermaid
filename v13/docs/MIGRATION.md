@@ -629,10 +629,12 @@ ported (status `pending`, R-CONF-5).
 - **Diagram text is checked.** In front matter and directives, keys in `secure`, the
   integrator-only options, unknown keys and removed keys are dropped with a warning
   (`CONFIG_SECURE_KEY`, `CONFIG_UNKNOWN_KEY`, `CONFIG_REMOVED_KEY`, `CONFIG_MOVED_KEY`). v12
-  kept unknown keys. Values v12 considered unsafe (containing `<` or `>`, `url(data:`, theme
-  variables outside v12's character set, unbalanced CSS in font keys) are dropped with
-  `CONFIG_UNSAFE_VALUE`. `__proto__`, `constructor` and `prototype` keys are skipped from every
-  source. `initialize()` keeps unknown keys but still warns.
+  kept unknown keys. Values v12 considered unsafe are dropped too: with `CONFIG_UNSAFE_VALUE` when
+  they contain `<`, `>` or `url(data:`, and with `THEME_VARIABLE_DROPPED` when a theme variable
+  has a character outside v12's set, such as the hyphen in `themeVariables.fontFamily: sans-serif`
+  (v12 blanked it silently). Unbalanced CSS in a font key is replaced by an error comment, as in
+  v12. `__proto__`, `constructor` and `prototype` keys are skipped from every source.
+  `initialize()` keeps unknown keys but still warns.
 - **Warnings, not logs.** Every config warning is in `RenderResult.warnings` (and
   `parse()`'s `warnings`) with a `code` and a `path`.
 - **Config lengths are numbers.** A length key in the `class`, `er`, `state` and `flowchart`

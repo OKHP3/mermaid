@@ -52,7 +52,7 @@ export type ConfigWarningCode =
   | 'CONFIG_UNSAFE_VALUE'
   /** `look` was set somewhere; it is ignored (D153). At most one per resolve. */
   | 'LOOK_REMOVED'
-  /** Diagram text set a theme variable to a colour function v12's sanitiser blanks (#1442). */
+  /** Diagram text set a theme variable to a value v12's sanitiser blanks (#1442, #6256). */
   | 'THEME_VARIABLE_DROPPED';
 
 export interface ConfigWarning {
@@ -102,9 +102,6 @@ const ignore = (): void => undefined;
 
 /** v12 `sanitizeDirective`: theme variables from diagram text must match this. */
 const THEME_VARIABLE_VALUE = /^[\d "#%(),.;A-Za-z]+$/;
-/** CSS colour functions (`checkCssColor` in `svg/style.ts`) that diagram text cannot hold (#1442). */
-const COLOR_FUNCTION =
-  /(?:^|,)\s*(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color(?:-mix)?|light-dark)\(/i;
 const CSS_KEYS = ['themeCSS', 'fontFamily', 'altFontFamily'];
 
 type Plain = Record<string, unknown>;
@@ -541,33 +538,10 @@ function check(
   return isPlainObject(input) ? walkObject(input, tree as KeyTree, '') : {};
 }
 
-/** Advances paren depth, returning -1 on unbalanced parens or tokens after a closing `)`. */
-function parenStep(d: number, closed: boolean, ch: string): number {
-  if (ch === '(') return closed ? -1 : d + 1;
-  if (ch === ')') return d - 1;
-  return d === 0 && closed && ch !== ',' && ch > ' ' ? -1 : d;
-}
-
 /**
- * True when `value` is a CSS colour function (or a comma-separated palette containing one)
- * with balanced parentheses, no `;` or `:` declaration syntax, and no trailing tokens (#1442).
- */
-function isColorFunction(value: string): boolean {
-  if (/[;:]/.test(value) || !COLOR_FUNCTION.test(value)) return false;
-  let d = 0;
-  let closed = false;
-  for (const ch of value) {
-    d = parenStep(d, closed, ch);
-    if (d < 0) return false;
-    closed = d === 0 && (ch === ')' || (closed && ch !== ','));
-  }
-  return d === 0;
-}
-
-/**
- * v12 `sanitizeDirective`: blank diagram-text `themeVariables` outside its character set.
- * A colour function (e.g. `color-mix()`, `light-dark()`, `color(display-p3 …)`, or alpha `/`)
- * warns `THEME_VARIABLE_DROPPED` instead of falling back silently (#1442).
+ * v12 `sanitizeDirective`: blank diagram-text `themeVariables` outside its character set. v12 did
+ * so silently; each blanked value now warns `THEME_VARIABLE_DROPPED` (#1442, #6256). An empty value
+ * is already unset, so it does not warn.
  */
 function sanitizeThemeVariables(
   out: Plain,
@@ -575,15 +549,13 @@ function sanitizeThemeVariables(
   warn: (w: ConfigWarning) => void
 ): void {
   for (const [name, v] of Object.entries(out)) {
-    if (typeof v !== 'string' || THEME_VARIABLE_VALUE.test(v)) continue;
-    if (isColorFunction(v)) {
-      warn({
-        code: 'THEME_VARIABLE_DROPPED',
-        path: `themeVariables.${name}`,
-        source,
-        message: `themeVariables.${name} value ${JSON.stringify(v.slice(0, 60))} is not allowed and was dropped.`,
-      });
-    }
+    if (typeof v !== 'string' || v === '' || THEME_VARIABLE_VALUE.test(v)) continue;
+    warn({
+      code: 'THEME_VARIABLE_DROPPED',
+      path: `themeVariables.${name}`,
+      source,
+      message: `themeVariables.${name} value ${JSON.stringify(v.slice(0, 60))} is not allowed and was dropped.`,
+    });
     out[name] = '';
   }
 }
